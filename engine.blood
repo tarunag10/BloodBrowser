@@ -1,0 +1,14 @@
+namespace blood_browser
+
+pub fn tab_admission(open: u64, pending: u64, requested: u64, limit: u64) -> bool {
+    if !bloodworks.fits(open, pending, limit) { return false }
+    bloodworks.fits(open + pending, requested, limit)
+}
+
+pub fn bench_kernel(mut b: std.perf.Bencher) -> u64 {
+    let count: u64 = 0
+    while b.step() {
+        if tab_admission(count.black_box() % 2, 2, 1, 4) { count = count.wrapping_add(1) }
+    }
+    count
+}
