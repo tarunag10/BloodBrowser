@@ -1,0 +1,79 @@
+[
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example.com",
+          "pinned": false
+        },
+        {
+          "id": 2,
+          "url": "https://example.org",
+          "pinned": true
+        },
+        {
+          "id": 3,
+          "url": "https://example.net",
+          "pinned": false
+        }
+      ],
+      "selected": 1,
+      "limit": 2
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        1,
+        2
+      ],
+      "suspended": [
+        3
+      ]
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example.com",
+          "pinned": true
+        },
+        {
+          "id": 1,
+          "url": "https://example.org",
+          "pinned": false
+        }
+      ],
+      "selected": 1,
+      "limit": 2
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example.com",
+          "pinned": true
+        }
+      ],
+      "selected": 1,
+      "limit": 0
+    },
+    "expected": {
+      "ok": false,
+      "error": "required tabs exceed limit",
+      "active": [],
+      "suspended": []
+    }
+  }
+]
