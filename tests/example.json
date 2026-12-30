@@ -1,0 +1,21 @@
+{
+  "tabs": [
+    {
+      "id": 1,
+      "url": "https://example.com",
+      "pinned": false
+    },
+    {
+      "id": 2,
+      "url": "https://example.org",
+      "pinned": true
+    },
+    {
+      "id": 3,
+      "url": "https://example.net",
+      "pinned": false
+    }
+  ],
+  "selected": 1,
+  "limit": 2
+}

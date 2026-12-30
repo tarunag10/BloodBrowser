@@ -1,0 +1,22 @@
+namespace blood_browser
+
+test "JSON workflow case 1" {
+    let encoded = process_json("{\"tabs\":[{\"id\":1,\"url\":\"https://example.com\",\"pinned\":false},{\"id\":2,\"url\":\"https://example.org\",\"pinned\":true},{\"id\":3,\"url\":\"https://example.net\",\"pinned\":false}],\"selected\":1,\"limit\":2}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == true
+    assert result.error == ""
+}
+
+test "JSON workflow case 2" {
+    let encoded = process_json("{\"tabs\":[{\"id\":1,\"url\":\"https://example.com\",\"pinned\":true},{\"id\":1,\"url\":\"https://example.org\",\"pinned\":false}],\"selected\":1,\"limit\":2}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "invalid tab"
+}
+
+test "JSON workflow case 3" {
+    let encoded = process_json("{\"tabs\":[{\"id\":1,\"url\":\"https://example.com\",\"pinned\":true}],\"selected\":1,\"limit\":0}")?
+    let result = std.json.decode<Response>(encoded)?
+    assert result.ok == false
+    assert result.error == "required tabs exceed limit"
+}
