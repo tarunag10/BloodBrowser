@@ -1,0 +1,51 @@
+namespace browser_desktop
+
+@derive(std.Json)
+pub struct Tab {
+    pub id: u64
+    pub url: str
+    pub pinned: bool
+}
+@derive(std.Json)
+pub struct Request {
+    pub tabs: Vec<Tab>
+    pub selected: u64
+    pub limit: u64
+}
+@derive(std.Json)
+pub struct Response {
+    pub ok: bool
+    pub error: str
+    pub active: Vec<u64>
+    pub suspended: Vec<u64>
+}
+
+pub fn plan(req: Request) -> Response {
+    if req.tabs.len() > 1024 || req.limit > 1024 { return bad("workspace limit") }
+    let seen: Vec<u64> = []
+    let active: Vec<u64> = []
+    let suspended: Vec<u64> = []
+    for i in 0..req.tabs.len() {
+        let id = req.tabs[i].id
+        if id == 0 || seen.contains(id) || req.tabs[i].url.is_empty() { return bad("invalid tab") }
+        seen.push(id)
+        if id == req.selected || req.tabs[i].pinned { active.push(id) }
+    }
+    if !seen.contains(req.selected) { return bad("selected tab not found") }
+    if !bloodworks.fits(0, active.len(), req.limit) { return bad("required tabs exceed limit") }
+    for id in seen {
+        if !active.contains(id) {
+            if active.len() < req.limit { active.push(id) } else { suspended.push(id) }
+        }
+    }
+    Response { ok: true, error: "", active: move active, suspended: move suspended }
+}
+priv fn bad(message: str) -> Response {
+    Response { ok: false, error: message.clone(), active: [], suspended: [] }
+}
+
+pub fn process_json(text: str) -> str fails { std.json.Bad } {
+    let req = std.json.decode<Request>(text)?
+    std.json.encode(plan(req))
+}
+
