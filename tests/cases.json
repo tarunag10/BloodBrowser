@@ -4,7 +4,7 @@
       "tabs": [
         {
           "id": 1,
-          "url": "https://example.com",
+          "url": "https://example1.com",
           "pinned": false
         },
         {
@@ -30,6 +30,19 @@
       ],
       "suspended": [
         3
+      ],
+      "active_count": 2,
+      "suspended_count": 1,
+      "pinned_count": 1,
+      "capacity_pct": 100,
+      "evicted_any": true,
+      "evicted_count": 1,
+      "active_ids": [
+        1,
+        2
+      ],
+      "suspended_ids": [
+        3
       ]
     }
   },
@@ -38,7 +51,7 @@
       "tabs": [
         {
           "id": 1,
-          "url": "https://example.com",
+          "url": "https://example1.com",
           "pinned": true
         },
         {
@@ -54,7 +67,15 @@
       "ok": false,
       "error": "invalid tab",
       "active": [],
-      "suspended": []
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
     }
   },
   {
@@ -62,7 +83,7 @@
       "tabs": [
         {
           "id": 1,
-          "url": "https://example.com",
+          "url": "https://example1.com",
           "pinned": true
         }
       ],
@@ -73,7 +94,324 @@
       "ok": false,
       "error": "required tabs exceed limit",
       "active": [],
-      "suspended": []
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example1.com",
+          "pinned": false
+        },
+        {
+          "id": 2,
+          "url": "https://example2.com",
+          "pinned": false
+        },
+        {
+          "id": 3,
+          "url": "https://example3.com",
+          "pinned": false
+        },
+        {
+          "id": 4,
+          "url": "https://example4.com",
+          "pinned": false
+        },
+        {
+          "id": 5,
+          "url": "https://example5.com",
+          "pinned": true
+        }
+      ],
+      "selected": 3,
+      "limit": 3
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        3,
+        5,
+        1
+      ],
+      "suspended": [
+        2,
+        4
+      ],
+      "active_count": 3,
+      "suspended_count": 2,
+      "pinned_count": 1,
+      "capacity_pct": 100,
+      "evicted_any": true,
+      "evicted_count": 2,
+      "active_ids": [
+        3,
+        5,
+        1
+      ],
+      "suspended_ids": [
+        2,
+        4
+      ]
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example1.com",
+          "pinned": false
+        },
+        {
+          "id": 2,
+          "url": "https://example2.com",
+          "pinned": false
+        },
+        {
+          "id": 3,
+          "url": "https://example3.com",
+          "pinned": false
+        }
+      ],
+      "selected": 2,
+      "limit": 3
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        2,
+        1,
+        3
+      ],
+      "suspended": [],
+      "active_count": 3,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 100,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [
+        2,
+        1,
+        3
+      ],
+      "suspended_ids": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example1.com",
+          "pinned": true
+        },
+        {
+          "id": 2,
+          "url": "https://example2.com",
+          "pinned": true
+        },
+        {
+          "id": 3,
+          "url": "https://example3.com",
+          "pinned": true
+        }
+      ],
+      "selected": 1,
+      "limit": 2
+    },
+    "expected": {
+      "ok": false,
+      "error": "required tabs exceed limit",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "",
+          "pinned": false
+        }
+      ],
+      "selected": 1,
+      "limit": 2
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "ftp://example.com",
+          "pinned": false
+        }
+      ],
+      "selected": 1,
+      "limit": 2
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example1.com",
+          "pinned": false
+        }
+      ],
+      "selected": 7,
+      "limit": 2
+    },
+    "expected": {
+      "ok": false,
+      "error": "selected tab not found",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 0,
+          "url": "https://example0.com",
+          "pinned": false
+        }
+      ],
+      "selected": 0,
+      "limit": 2
+    },
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example1.com",
+          "pinned": false
+        }
+      ],
+      "selected": 1,
+      "limit": 4
+    },
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        1
+      ],
+      "suspended": [],
+      "active_count": 1,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 25,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [
+        1
+      ],
+      "suspended_ids": []
+    }
+  },
+  {
+    "input": {
+      "tabs": [
+        {
+          "id": 1,
+          "url": "https://example1.com",
+          "pinned": false
+        }
+      ],
+      "selected": 1,
+      "limit": 4097
+    },
+    "expected": {
+      "ok": false,
+      "error": "workspace limit",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
     }
   }
 ]

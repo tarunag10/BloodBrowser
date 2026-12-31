@@ -1,0 +1,402 @@
+[
+  {
+    "id": "single_tab_selected_only",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":false}],\"selected\":1,\"limit\":4}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        1
+      ],
+      "suspended": [],
+      "active_count": 1,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 25,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [
+        1
+      ],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "mixed_pinned_promotion",
+    "input": "{\"tabs\":[{\"id\":10,\"url\":\"https://example10.org\",\"pinned\":false},{\"id\":20,\"url\":\"https://example20.org\",\"pinned\":true},{\"id\":30,\"url\":\"https://example30.org\",\"pinned\":false},{\"id\":40,\"url\":\"https://example40.org\",\"pinned\":false}],\"selected\":30,\"limit\":3}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        20,
+        30,
+        10
+      ],
+      "suspended": [
+        40
+      ],
+      "active_count": 3,
+      "suspended_count": 1,
+      "pinned_count": 1,
+      "capacity_pct": 100,
+      "evicted_any": true,
+      "evicted_count": 1,
+      "active_ids": [
+        20,
+        30,
+        10
+      ],
+      "suspended_ids": [
+        40
+      ]
+    }
+  },
+  {
+    "id": "pinned_first_order_preserved",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":true},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":true},{\"id\":3,\"url\":\"https://example3.org\",\"pinned\":false}],\"selected\":3,\"limit\":4}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        1,
+        2,
+        3
+      ],
+      "suspended": [],
+      "active_count": 3,
+      "suspended_count": 0,
+      "pinned_count": 2,
+      "capacity_pct": 75,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [
+        1,
+        2,
+        3
+      ],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "promotion_follows_input_order",
+    "input": "{\"tabs\":[{\"id\":5,\"url\":\"https://example5.org\",\"pinned\":false},{\"id\":4,\"url\":\"https://example4.org\",\"pinned\":false},{\"id\":3,\"url\":\"https://example3.org\",\"pinned\":false},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":false},{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":false}],\"selected\":1,\"limit\":3}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        1,
+        5,
+        4
+      ],
+      "suspended": [
+        3,
+        2
+      ],
+      "active_count": 3,
+      "suspended_count": 2,
+      "pinned_count": 0,
+      "capacity_pct": 100,
+      "evicted_any": true,
+      "evicted_count": 2,
+      "active_ids": [
+        1,
+        5,
+        4
+      ],
+      "suspended_ids": [
+        3,
+        2
+      ]
+    }
+  },
+  {
+    "id": "exactly_at_limit_pinned",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":true},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":false}],\"selected\":2,\"limit\":2}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        1,
+        2
+      ],
+      "suspended": [],
+      "active_count": 2,
+      "suspended_count": 0,
+      "pinned_count": 1,
+      "capacity_pct": 100,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [
+        1,
+        2
+      ],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "pinned_exceeds_limit",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":true},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":true}],\"selected\":1,\"limit\":1}",
+    "expected": {
+      "ok": false,
+      "error": "required tabs exceed limit",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "selected_exceeds_zero_limit",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":false}],\"selected\":1,\"limit\":0}",
+    "expected": {
+      "ok": false,
+      "error": "required tabs exceed limit",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "duplicate_id_in_list",
+    "input": "{\"tabs\":[{\"id\":4,\"url\":\"https://example4.org\",\"pinned\":false},{\"id\":4,\"url\":\"https://example4.org\",\"pinned\":false},{\"id\":5,\"url\":\"https://example5.org\",\"pinned\":false}],\"selected\":4,\"limit\":2}",
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "zero_id_tab",
+    "input": "{\"tabs\":[{\"id\":0,\"url\":\"https://example0.org\",\"pinned\":false},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":false}],\"selected\":2,\"limit\":2}",
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "blank_url",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"\",\"pinned\":false},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":false}],\"selected\":2,\"limit\":2}",
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "scheme_less_url",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"www.example.com\",\"pinned\":false}],\"selected\":1,\"limit\":2}",
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "uppercase_scheme_rejected",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"HTTPS://example.com\",\"pinned\":false}],\"selected\":1,\"limit\":2}",
+    "expected": {
+      "ok": false,
+      "error": "invalid tab",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "selected_missing",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":false},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":false}],\"selected\":99,\"limit\":2}",
+    "expected": {
+      "ok": false,
+      "error": "selected tab not found",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "empty_tabs_zero_selected",
+    "input": "{\"tabs\":[],\"selected\":0,\"limit\":2}",
+    "expected": {
+      "ok": false,
+      "error": "selected tab not found",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "limit_over_max",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":false}],\"selected\":1,\"limit\":4097}",
+    "expected": {
+      "ok": false,
+      "error": "workspace limit",
+      "active": [],
+      "suspended": [],
+      "active_count": 0,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 0,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "many_tabs_promoted",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":false},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":true},{\"id\":3,\"url\":\"https://example3.org\",\"pinned\":false},{\"id\":4,\"url\":\"https://example4.org\",\"pinned\":false},{\"id\":5,\"url\":\"https://example5.org\",\"pinned\":false},{\"id\":6,\"url\":\"https://example6.org\",\"pinned\":false}],\"selected\":5,\"limit\":4}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        2,
+        5,
+        1,
+        3
+      ],
+      "suspended": [
+        4,
+        6
+      ],
+      "active_count": 4,
+      "suspended_count": 2,
+      "pinned_count": 1,
+      "capacity_pct": 100,
+      "evicted_any": true,
+      "evicted_count": 2,
+      "active_ids": [
+        2,
+        5,
+        1,
+        3
+      ],
+      "suspended_ids": [
+        4,
+        6
+      ]
+    }
+  },
+  {
+    "id": "partial_capacity_floor",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":false},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":true},{\"id\":3,\"url\":\"https://example3.org\",\"pinned\":false}],\"selected\":1,\"limit\":7}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        1,
+        2,
+        3
+      ],
+      "suspended": [],
+      "active_count": 3,
+      "suspended_count": 0,
+      "pinned_count": 1,
+      "capacity_pct": 42,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [
+        1,
+        2,
+        3
+      ],
+      "suspended_ids": []
+    }
+  },
+  {
+    "id": "capacity_pct_mid",
+    "input": "{\"tabs\":[{\"id\":1,\"url\":\"https://example1.org\",\"pinned\":false},{\"id\":2,\"url\":\"https://example2.org\",\"pinned\":false},{\"id\":3,\"url\":\"https://example3.org\",\"pinned\":false}],\"selected\":2,\"limit\":5}",
+    "expected": {
+      "ok": true,
+      "error": "",
+      "active": [
+        2,
+        1,
+        3
+      ],
+      "suspended": [],
+      "active_count": 3,
+      "suspended_count": 0,
+      "pinned_count": 0,
+      "capacity_pct": 60,
+      "evicted_any": false,
+      "evicted_count": 0,
+      "active_ids": [
+        2,
+        1,
+        3
+      ],
+      "suspended_ids": []
+    }
+  }
+]

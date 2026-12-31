@@ -1,17 +1,23 @@
-# BloodBrowser native desktop prototype
+# BloodBrowser native desktop app
 
-Tab resource planner. This app invokes the existing Blood kernel, with a CI-verified exact source snapshot (excluding benchmarks) rather than introducing broad capability grants. Edit the supplied request, click the action, inspect results, and clear. This is not a complete desktop product: no live GPU/session testing or installer is claimed. The application action benchmark measures only the in-memory processing and summary path, not rendering latency.
+Native Blood UI shell for the BloodBrowser tab capacity planner. It invokes the same pure domain as the CLI, mirrored verbatim in `desktop/workflow.blood` (excluding benchmarks), and depends on BloodWorks `0.1.1` (`1530f09bf38057655e7bdf5b6d4a698cc35c6191`) plus the `ui` package with FFI/callback grants for the window host.
+
+## What it shows
+
+- Header and description.
+- Editable JSON input prefilled with the contract sample; **Edit** resets the summary.
+- Buttons: **Analyze**, **Load sample**, **Clear** (`Msg { Edit, Analyze, LoadSample, Clear }`).
+- Summary panel: active tab count with ids, suspended tab count with ids, pinned count, capacity percentage, selected tab id, and a status line (`Ready`, `Sample loaded`, `Invalid JSON`, `Input exceeds 1 MiB`, the domain error string, or `Plan complete: N active / M suspended`).
+
+## Commands
 
 ```sh
 cd desktop
 blood pkg lock
 blood check
-blood lint
 blood test
-blood test --engine native
-blood build browser_desktop.main -o desktop-app
 blood bench
-./desktop-app
+blood build browser_desktop.main -o desktop-app
 ```
 
-Native UI host dependencies: https://github.com/anomalyco/blood/tree/v0.0.26/pkg/ui.
+`desktop/desktop_tests.blood` covers initial state, edit, analyze-via-click on the sample, malformed input, domain errors (invalid tab, capacity exceeded, missing selection), partial capacity percentage, clear and load-sample.

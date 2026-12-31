@@ -1,34 +1,61 @@
 namespace browser_desktop
 
+pub const MAX_TABS: u64 = 4096
+pub const MAX_LIMIT: u64 = 4096
+
 @derive(std.Json)
 pub struct Tab {
     pub id: u64
     pub url: str
     pub pinned: bool
 }
+
 @derive(std.Json)
 pub struct Request {
     pub tabs: Vec<Tab>
     pub selected: u64
     pub limit: u64
 }
+
 @derive(std.Json)
 pub struct Response {
     pub ok: bool
     pub error: str
     pub active: Vec<u64>
     pub suspended: Vec<u64>
+    pub active_count: u64
+    pub suspended_count: u64
+    pub pinned_count: u64
+    pub capacity_pct: u64
+    pub evicted_any: bool
+    pub evicted_count: u64
+    pub active_ids: Vec<u64>
+    pub suspended_ids: Vec<u64>
+}
+
+// Mirror of the root BloodBrowser domain: a tab URL must be non-blank and
+// use http:// or https://.
+pub fn valid_url(url: str) -> bool {
+    if url.is_empty() { return false }
+    url.starts_with("http://") || url.starts_with("https://")
+}
+
+pub fn capacity_pct(active_count: u64, limit: u64) -> u64 {
+    if limit == 0 { return 0 }
+    (active_count * 100) / limit
 }
 
 pub fn plan(req: Request) -> Response {
-    if req.tabs.len() > 1024 || req.limit > 1024 { return bad("workspace limit") }
+    if req.tabs.len() > MAX_TABS || req.limit > MAX_LIMIT { return bad("workspace limit") }
     let seen: Vec<u64> = []
     let active: Vec<u64> = []
     let suspended: Vec<u64> = []
+    let pinned_count: u64 = 0
     for i in 0..req.tabs.len() {
         let id = req.tabs[i].id
-        if id == 0 || seen.contains(id) || req.tabs[i].url.is_empty() { return bad("invalid tab") }
+        if id == 0 || seen.contains(id) || !valid_url(req.tabs[i].url) { return bad("invalid tab") }
         seen.push(id)
+        if req.tabs[i].pinned { pinned_count += 1 }
         if id == req.selected || req.tabs[i].pinned { active.push(id) }
     }
     if !seen.contains(req.selected) { return bad("selected tab not found") }
@@ -38,14 +65,43 @@ pub fn plan(req: Request) -> Response {
             if active.len() < req.limit { active.push(id) } else { suspended.push(id) }
         }
     }
-    Response { ok: true, error: "", active: move active, suspended: move suspended }
+    let active_count = active.len()
+    let suspended_count = suspended.len()
+    let pct = capacity_pct(active_count, req.limit)
+    Response {
+        ok: true,
+        error: "",
+        active_count: active_count,
+        suspended_count: suspended_count,
+        pinned_count: pinned_count,
+        capacity_pct: pct,
+        evicted_any: suspended_count > 0,
+        evicted_count: suspended_count,
+        active_ids: active.clone(),
+        suspended_ids: suspended.clone(),
+        active: move active,
+        suspended: move suspended,
+    }
 }
+
 priv fn bad(message: str) -> Response {
-    Response { ok: false, error: message.clone(), active: [], suspended: [] }
+    Response {
+        ok: false,
+        error: message.clone(),
+        active: [],
+        suspended: [],
+        active_count: 0,
+        suspended_count: 0,
+        pinned_count: 0,
+        capacity_pct: 0,
+        evicted_any: false,
+        evicted_count: 0,
+        active_ids: [],
+        suspended_ids: [],
+    }
 }
 
 pub fn process_json(text: str) -> str fails { std.json.Bad } {
     let req = std.json.decode<Request>(text)?
     std.json.encode(plan(req))
 }
-

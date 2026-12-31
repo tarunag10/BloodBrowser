@@ -1,0 +1,99 @@
+namespace blood_browser
+
+test "score bps handles empty and exact" {
+    assert score_bps(0, 0) == 0
+    assert score_bps(10, 9) == 9000
+    assert score_bps(10, 10) == 10000
+    assert score_bps(4, 0) == 0
+}
+
+test "score bps rounds to nearest basis point" {
+    assert score_bps(3, 2) == 6667
+    assert score_bps(100, 95) == 9500
+    assert score_bps(6, 1) == 1667
+    assert score_bps(16, 15) == 9375
+    assert score_bps(18, 18) == 10000
+}
+
+test "threshold boundary" {
+    assert threshold_ok(9000) == true
+    assert threshold_ok(10000) == true
+    assert threshold_ok(8999) == false
+}
+
+test "responses_equal compares every field" {
+    let a = Response {
+        ok: true,
+        error: "",
+        active: [1, 2],
+        suspended: [3],
+        active_count: 2,
+        suspended_count: 1,
+        pinned_count: 1,
+        capacity_pct: 100,
+        evicted_any: true,
+        evicted_count: 1,
+        active_ids: [1, 2],
+        suspended_ids: [3],
+    }
+    let b = Response {
+        ok: true,
+        error: "",
+        active: [1, 2],
+        suspended: [3],
+        active_count: 2,
+        suspended_count: 1,
+        pinned_count: 1,
+        capacity_pct: 100,
+        evicted_any: true,
+        evicted_count: 1,
+        active_ids: [1, 2],
+        suspended_ids: [3],
+    }
+    assert responses_equal(a, b) == true
+    let c = Response {
+        ok: true,
+        error: "",
+        active: [2, 1],
+        suspended: [3],
+        active_count: 2,
+        suspended_count: 1,
+        pinned_count: 1,
+        capacity_pct: 100,
+        evicted_any: true,
+        evicted_count: 1,
+        active_ids: [2, 1],
+        suspended_ids: [3],
+    }
+    assert responses_equal(a, c) == false
+    let d = Response {
+        ok: false,
+        error: "invalid tab",
+        active: [],
+        suspended: [],
+        active_count: 0,
+        suspended_count: 0,
+        pinned_count: 0,
+        capacity_pct: 0,
+        evicted_any: false,
+        evicted_count: 0,
+        active_ids: [],
+        suspended_ids: [],
+    }
+    let e = Response {
+        ok: false,
+        error: "invalid tab",
+        active: [],
+        suspended: [],
+        active_count: 0,
+        suspended_count: 0,
+        pinned_count: 0,
+        capacity_pct: 0,
+        evicted_any: false,
+        evicted_count: 0,
+        active_ids: [],
+        suspended_ids: [],
+    }
+    assert responses_equal(d, e) == true
+    assert responses_equal(a, d) == false
+}

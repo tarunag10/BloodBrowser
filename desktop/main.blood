@@ -1,19 +1,105 @@
 namespace browser_desktop
 
+priv const SAMPLE: str = "{\"tabs\":[{\"id\":1,\"url\":\"https://example.com\",\"pinned\":false},{\"id\":2,\"url\":\"https://example.org\",\"pinned\":true},{\"id\":3,\"url\":\"https://example.net\",\"pinned\":false}],\"selected\":1,\"limit\":2}"
+priv const MAX_INPUT_BYTES: u64 = 1048576
+
 @derive(Eq)
-enum Msg { Edit(str), Analyze, Clear }
+enum Msg { Edit(str), Analyze, LoadSample, Clear }
+
+struct Summary {
+    status: str
+    active_line: str
+    suspended_line: str
+    pinned_line: str
+    capacity_line: str
+    selected_line: str
+}
 
 struct State {
-    input: str = "{\"tabs\":[{\"id\":1,\"url\":\"https://example.com\",\"pinned\":false},{\"id\":2,\"url\":\"https://example.org\",\"pinned\":true},{\"id\":3,\"url\":\"https://example.net\",\"pinned\":false}],\"selected\":1,\"limit\":2}"
-    result: str = "Ready"
+    input: str = SAMPLE
+    status: str = "Ready"
+    active_line: str = "Active tabs: -"
+    suspended_line: str = "Suspended tabs: -"
+    pinned_line: str = "Pinned tabs: -"
+    capacity_line: str = "Capacity used: -"
+    selected_line: str = "Selected tab: -"
+}
+
+fn empty_summary() -> Summary {
+    Summary {
+        status: "Ready",
+        active_line: "Active tabs: -",
+        suspended_line: "Suspended tabs: -",
+        pinned_line: "Pinned tabs: -",
+        capacity_line: "Capacity used: -",
+        selected_line: "Selected tab: -",
+    }
+}
+
+fn ids_text(ids: Vec<u64>) -> str {
+    let out: str = ""
+    for i in 0..ids.len() {
+        if i > 0 { out = "${out}, " }
+        out = "${out}${ids[i]}"
+    }
+    out
+}
+
+fn analyze_summary(input: str) -> Summary {
+    let out = empty_summary()
+    if input.len() > MAX_INPUT_BYTES {
+        out.status = "Input exceeds 1 MiB"
+        return out
+    }
+    let req = std.json.decode<Request>(input) catch {
+        std.json.Bad { .. } => {
+            out.status = "Invalid JSON"
+            return out
+        }
+    }
+    let encoded = process_json(input) ?? ""
+    let r = std.json.decode<Response>(encoded) catch {
+        std.json.Bad { .. } => {
+            out.status = "Invalid JSON"
+            return out
+        }
+    }
+    if !r.ok {
+        out.status = r.error.clone()
+        return out
+    }
+    out.status = "Plan complete: ${r.active_count} active / ${r.suspended_count} suspended"
+    out.active_line = "Active tabs: ${r.active_count} [${ids_text(r.active_ids)}]"
+    out.suspended_line = "Suspended tabs: ${r.suspended_count} [${ids_text(r.suspended_ids)}]"
+    out.pinned_line = "Pinned tabs: ${r.pinned_count}"
+    out.capacity_line = "Capacity used: ${r.capacity_pct}%"
+    out.selected_line = "Selected tab: ${req.selected}"
+    out
 }
 
 fn analyze(input: str) -> str {
-    if input.len() > 1048576 { return "Input exceeds 1 MiB" }
-    let encoded = process_json(input) ?? ""
-    let result = std.json.decode<Response>(encoded) catch { std.json.Bad { .. } => return "Invalid JSON" }
-    if !result.ok { return result.error.clone() }
-    "Active tabs: ${result.active.len()} | Suspended: ${result.suspended.len()}"
+    let r = analyze_summary(input)
+    if !r.status.starts_with("Plan complete") { return r.status.clone() }
+    "${r.status} | ${r.active_line} | ${r.suspended_line} | ${r.pinned_line} | ${r.capacity_line} | ${r.selected_line}"
+}
+
+fn reset_state(mut s: State) {
+    let base = empty_summary()
+    s.status = base.status
+    s.active_line = base.active_line
+    s.suspended_line = base.suspended_line
+    s.pinned_line = base.pinned_line
+    s.capacity_line = base.capacity_line
+    s.selected_line = base.selected_line
+}
+
+fn apply_summary(mut s: State, move r: Summary) {
+    s.status = r.status
+    s.active_line = r.active_line
+    s.suspended_line = r.suspended_line
+    s.pinned_line = r.pinned_line
+    s.capacity_line = r.capacity_line
+    s.selected_line = r.selected_line
 }
 
 fn draw(s: State, mut v: ui.View<Msg>) {
@@ -23,30 +109,50 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     let result_style = v.style(ui.Style { bg: .Some(t.surface), pad: ui.Insets.all(16.0), radius: 10.0 })
     v.col("root", ui.Box { h: .Fill, gap: 16.0, style: root }) { mut v =>
         v.text("title", "BloodBrowser", title)
-        v.label("Tab resource planner")
+        v.label("Plan active and suspended browser tabs under a combined capacity limit. No network access.")
         v.field("input", "Workspace JSON", s.input, ui.FieldSpec { h: .Fixed(42.0) }) { move value => .Edit(move value) }
         v.row("actions", ui.Box { gap: 8.0 }) { mut v =>
-            v.button("analyze", "Plan tabs", .Analyze)
+            v.button("analyze", "Analyze", .Analyze)
+            v.button("sample", "Load sample", .LoadSample)
             v.button("clear", "Clear", .Clear)
         }
         v.col("result", ui.Box { style: result_style, gap: 8.0 }) { mut v =>
             v.label("Summary")
-            v.label(s.result)
+            v.label(s.active_line)
+            v.label(s.suspended_line)
+            v.label(s.pinned_line)
+            v.label(s.capacity_line)
+            v.label(s.selected_line)
+            v.label(s.status)
         }
     }
 }
 
 fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
     match msg {
-        .Edit(value) => { s.input = value.clone(); s.result = "Ready" }
-        .Analyze => s.result = analyze(s.input)
-        .Clear => { s.input = ""; s.result = "Ready" }
+        .Edit(value) => {
+            s.input = value.clone()
+            reset_state(mut s)
+        }
+        .Analyze => {
+            let r = analyze_summary(s.input)
+            apply_summary(mut s, r)
+        }
+        .LoadSample => {
+            s.input = SAMPLE.clone()
+            reset_state(mut s)
+            s.status = "Sample loaded"
+        }
+        .Clear => {
+            s.input = ""
+            reset_state(mut s)
+        }
     }
     move cmds
 }
 
 pub fn main() -> u8 {
-    provide { ui.WindowHost } { ui.run("BloodBrowser", 720.0, 340.0, State {}, draw, on) }
+    provide { ui.WindowHost } { ui.run("BloodBrowser", 720.0, 480.0, State {}, draw, on) }
 }
 
 pub fn bench_desktop_action(mut b: std.perf.Bencher) -> u64 {

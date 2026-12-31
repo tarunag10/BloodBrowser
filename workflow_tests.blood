@@ -20,3 +20,180 @@ test "JSON workflow case 3" {
     assert result.ok == false
     assert result.error == "required tabs exceed limit"
 }
+
+test "pinned tabs beyond capacity are rejected" {
+    let tabs: Vec<Tab> = []
+    tabs.push(Tab { id: 1, url: "https://example.com", pinned: true })
+    tabs.push(Tab { id: 2, url: "https://example.org", pinned: true })
+    tabs.push(Tab { id: 3, url: "https://example.net", pinned: true })
+    let r = plan(Request { tabs: tabs, selected: 1, limit: 2 })
+    assert r.ok == false
+    assert r.error == "required tabs exceed limit"
+}
+
+test "exactly at limit activates every tab" {
+    let tabs: Vec<Tab> = []
+    tabs.push(Tab { id: 1, url: "https://example.com", pinned: false })
+    tabs.push(Tab { id: 2, url: "https://example.org", pinned: false })
+    tabs.push(Tab { id: 3, url: "https://example.net", pinned: false })
+    let r = plan(Request { tabs: tabs, selected: 1, limit: 3 })
+    assert r.ok == true
+    assert r.active_count == 3
+    assert r.suspended_count == 0
+    assert r.capacity_pct == 100
+    assert r.evicted_any == false
+    assert r.evicted_count == 0
+    assert r.active_ids.len() == 3
+    assert r.active_ids[2] == 3
+    assert r.suspended_ids.len() == 0
+}
+
+test "limit zero rejects the selected tab" {
+    let tabs: Vec<Tab> = []
+    tabs.push(Tab { id: 1, url: "https://example.com", pinned: false })
+    tabs.push(Tab { id: 2, url: "https://example.org", pinned: false })
+    let r = plan(Request { tabs: tabs, selected: 1, limit: 0 })
+    assert r.ok == false
+    assert r.error == "required tabs exceed limit"
+    assert capacity_pct(0, 0) == 0
+    assert capacity_pct(4, 0) == 0
+}
+
+test "4096 tabs are accepted" {
+    let tabs: Vec<Tab> = []
+    for i in 1..=4096 {
+        tabs.push(Tab { id: i, url: "https://example.com", pinned: false })
+    }
+    let r = plan(Request { tabs: tabs, selected: 1, limit: 4096 })
+    assert r.ok == true
+    assert r.active_count == 4096
+    assert r.suspended_count == 0
+    assert r.capacity_pct == 100
+}
+
+test "4097 tabs and oversized limits are rejected" {
+    let tabs: Vec<Tab> = []
+    for i in 1..=4097 {
+        tabs.push(Tab { id: i, url: "https://example.com", pinned: false })
+    }
+    let r = plan(Request { tabs: tabs, selected: 1, limit: 4096 })
+    assert r.ok == false
+    assert r.error == "workspace limit"
+    let one: Vec<Tab> = []
+    one.push(Tab { id: 1, url: "https://example.com", pinned: false })
+    let r2 = plan(Request { tabs: one, selected: 1, limit: 4097 })
+    assert r2.ok == false
+    assert r2.error == "workspace limit"
+}
+
+test "duplicate ids are rejected" {
+    let tabs: Vec<Tab> = []
+    tabs.push(Tab { id: 7, url: "https://example.com", pinned: false })
+    tabs.push(Tab { id: 7, url: "https://example.org", pinned: true })
+    let r = plan(Request { tabs: tabs, selected: 7, limit: 4 })
+    assert r.ok == false
+    assert r.error == "invalid tab"
+}
+
+test "blank and non-http urls are rejected" {
+    assert valid_url("") == false
+    assert valid_url("ftp://example.com") == false
+    assert valid_url("example.com") == false
+    assert valid_url("http://example.com") == true
+    assert valid_url("https://example.com") == true
+    let tabs: Vec<Tab> = []
+    tabs.push(Tab { id: 1, url: "   ", pinned: false })
+    let r = plan(Request { tabs: tabs, selected: 1, limit: 2 })
+    assert r.ok == false
+    assert r.error == "invalid tab"
+}
+
+test "zero id and missing selected are rejected" {
+    let tabs: Vec<Tab> = []
+    tabs.push(Tab { id: 0, url: "https://example.com", pinned: false })
+    let r = plan(Request { tabs: tabs, selected: 0, limit: 2 })
+    assert r.ok == false
+    assert r.error == "invalid tab"
+    let ok_tabs: Vec<Tab> = []
+    ok_tabs.push(Tab { id: 1, url: "https://example.com", pinned: false })
+    let missing = plan(Request { tabs: ok_tabs, selected: 9, limit: 2 })
+    assert missing.ok == false
+    assert missing.error == "selected tab not found"
+    let none_tabs: Vec<Tab> = []
+    none_tabs.push(Tab { id: 1, url: "https://example.com", pinned: false })
+    let none = plan(Request { tabs: none_tabs, selected: 0, limit: 2 })
+    assert none.ok == false
+    assert none.error == "selected tab not found"
+}
+
+test "ordering is deterministic across repeated runs" {
+    let tabs: Vec<Tab> = []
+    for i in 1..=5 {
+        tabs.push(Tab { id: i, url: "https://example.com", pinned: i == 5 })
+    }
+    let req = Request { tabs: tabs, selected: 3, limit: 3 }
+    let first = plan(req)
+    let second = plan(req)
+    assert first.ok == true
+    assert first.active_count == second.active_count
+    assert first.suspended_count == second.suspended_count
+    assert first.active_ids[0] == 3
+    assert first.active_ids[1] == 5
+    assert first.active_ids[2] == 1
+    assert first.active_ids[0] == second.active_ids[0]
+    assert first.active_ids[1] == second.active_ids[1]
+    assert first.active_ids[2] == second.active_ids[2]
+}
+
+test "derived counts and capacity percentage" {
+    let tabs: Vec<Tab> = []
+    for i in 1..=5 {
+        tabs.push(Tab { id: i, url: "https://example.com", pinned: i == 5 })
+    }
+    let r = plan(Request { tabs: tabs, selected: 3, limit: 3 })
+    assert r.active_count == 3
+    assert r.suspended_count == 2
+    assert r.pinned_count == 1
+    assert r.capacity_pct == 100
+    assert r.evicted_any == true
+    assert r.evicted_count == 2
+    assert r.suspended_ids[0] == 2
+    assert r.suspended_ids[1] == 4
+    assert r.active_ids[0] == 3
+    assert r.active_ids[1] == 5
+    assert r.active_ids[2] == 1
+}
+
+test "capacity percentage floors partial usage" {
+    let tabs: Vec<Tab> = []
+    tabs.push(Tab { id: 1, url: "https://example.com", pinned: false })
+    let quarter = plan(Request { tabs: tabs, selected: 1, limit: 4 })
+    assert quarter.ok == true
+    assert quarter.active_count == 1
+    assert quarter.capacity_pct == 25
+    assert quarter.evicted_any == false
+    let two: Vec<Tab> = []
+    two.push(Tab { id: 1, url: "https://example.com", pinned: true })
+    two.push(Tab { id: 2, url: "https://example.org", pinned: false })
+    let partial = plan(Request { tabs: two, selected: 2, limit: 3 })
+    assert partial.ok == true
+    assert partial.active_count == 2
+    assert partial.pinned_count == 1
+    assert partial.capacity_pct == 66
+    assert capacity_pct(3, 3) == 100
+}
+
+test "error responses report zeroed metrics" {
+    let tabs: Vec<Tab> = []
+    tabs.push(Tab { id: 1, url: "not-a-url", pinned: true })
+    let r = plan(Request { tabs: tabs, selected: 1, limit: 2 })
+    assert r.ok == false
+    assert r.active_count == 0
+    assert r.suspended_count == 0
+    assert r.pinned_count == 0
+    assert r.capacity_pct == 0
+    assert r.evicted_any == false
+    assert r.evicted_count == 0
+    assert r.active_ids.len() == 0
+    assert r.suspended_ids.len() == 0
+}

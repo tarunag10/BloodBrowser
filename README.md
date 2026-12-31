@@ -1,33 +1,173 @@
 # BloodBrowser
 
-**Experimental v0.2 JSON CLI; not a finished desktop application.** Original browser workspace shell; this kernel enforces a combined active/pending-tab capacity. It is not a browser renderer.
+Status: **complete v1.0.0**. Native Blood JSON CLI browser-workspace shell kernel that enforces a combined active/pending-tab capacity. It is **not a browser renderer**: it never opens network connections, renders pages, or executes external applications.
 
-Consumes BloodWorks 0.1.1 at immutable revision `1530f09bf38057655e7bdf5b6d4a698cc35c6191`. [BloodWorks](https://github.com/tarunag10/BloodWorks).
+BloodBrowser consumes BloodWorks `0.1.1` at immutable revision
+`1530f09bf38057655e7bdf5b6d4a698cc35c6191`
+([BloodWorks](https://github.com/tarunag10/BloodWorks)).
 
-## Run native CLI
+## Capabilities
 
-Requires Blood 0.0.26, Clang 16+ and Git. Run `blood pkg lock`, `blood pkg fetch`, `blood check`, `blood lint`, `blood test --engine native`, `blood build blood_browser.main -o app`, then `printf '1 2 1 4\n' | ./app`. The legacy command accepts four unsigned decimal fields separated by spaces. The v0.2 command accepts a JSON object on stdin, returning a structured JSON result. Malformed input exits 2. Domain rejection returns an object with ok=false. This command is a small deterministic kernel interface, not a GUI.
+- Deterministic workspace planning over `Request { tabs, selected, limit }`.
+- Selected and pinned tabs are reserved first, in supplied input order; remaining tabs are promoted into active capacity in input order until `limit` is reached, then suspended in input order.
+- Pinned tabs are never suspended; if selected + pinned tabs exceed `limit` the request is rejected (`required tabs exceed limit`).
+- Derived metrics: `active_count`, `suspended_count`, `pinned_count`, `capacity_pct`, `evicted_any`, `evicted_count`, plus deterministic `active_ids` / `suspended_ids` lists mirroring `active` / `suspended`.
+- Validation: at most 4096 tabs and `limit <= 4096` (`workspace limit`), unique non-zero tab ids, non-blank `http://` or `https://` URLs (`invalid tab`), and `selected` must match an existing tab id (`selected tab not found`).
+- Legacy numeric admission contract `tab_admission(open, pending, requested, limit) -> bool` is preserved on the CLI for `"open pending requested limit"` text input.
 
-## Structured workflow
+## JSON contract
 
-Workspace session planner: validates tab identifiers, reserves the selected and pinned tabs, and deterministically partitions active and suspended tabs under a capacity limit. The supplied tab ordering is priority order.
+stdin (one JSON object):
+
+```json
+{
+  "tabs": [
+    { "id": 1, "url": "https://example.com", "pinned": false },
+    { "id": 2, "url": "https://example.org", "pinned": true },
+    { "id": 3, "url": "https://example.net", "pinned": false }
+  ],
+  "selected": 1,
+  "limit": 2
+}
+```
+
+stdout (exit 0):
+
+```json
+{
+  "ok": true,
+  "error": "",
+  "active": [1, 2],
+  "suspended": [3],
+  "active_count": 2,
+  "suspended_count": 1,
+  "pinned_count": 1,
+  "capacity_pct": 100,
+  "evicted_any": true,
+  "evicted_count": 1,
+  "active_ids": [1, 2],
+  "suspended_ids": [3]
+}
+```
+
+Domain rejection returns `ok: false` with the exact error string and zeroed derived fields:
+
+```json
+{
+  "ok": false,
+  "error": "required tabs exceed limit",
+  "active": [],
+  "suspended": [],
+  "active_count": 0,
+  "suspended_count": 0,
+  "pinned_count": 0,
+  "capacity_pct": 0,
+  "evicted_any": false,
+  "evicted_count": 0,
+  "active_ids": [],
+  "suspended_ids": []
+}
+```
+
+Error strings (unchanged from v0.2): `workspace limit`, `invalid tab`, `selected tab not found`, `required tabs exceed limit`.
+
+### Rules and limits
+
+| Rule | Behaviour |
+| --- | --- |
+| `tabs.len()` | `0..=4096`; `> 4096` → `workspace limit` |
+| `limit` | `0..=4096`; `> 4096` → `workspace limit`. `limit = 0` is accepted by validation but any selected or pinned tab then fails with `required tabs exceed limit` |
+| `tab.id` | non-zero and unique within the request; otherwise `invalid tab` |
+| `tab.url` | non-blank and prefixed with `http://` or `https://` (case-sensitive); otherwise `invalid tab` |
+| `selected` | must equal the id of one of the tabs; `0` is **not** a wildcard and returns `selected tab not found` |
+| ordering | active begins with `selected` then pinned tabs in input order, followed by promoted tabs in input order; suspended keeps input order |
+| `capacity_pct` | `floor(active_count * 100 / limit)`; `0` when `limit = 0` |
+| `evicted_any` / `evicted_count` | `suspended_count > 0` / `suspended_count` |
+| stdin size | maximum 1 MiB |
+
+Exit codes: `0` valid JSON (even when `ok: false`), `1` I/O failure or input too large, `2` malformed JSON or unparsable legacy input.
+
+## Commands
+
+Requires Blood `0.0.28`, Clang 16+ and Git.
+
+```sh
+blood pkg lock
+blood pkg fetch
+blood check
+blood lint          # 0 findings
+blood test
+blood test --engine native
+blood build blood_browser.main -o app
+python3 tests/integration.py
+blood bench
+```
+
+Run the CLI directly:
 
 ```sh
 ./app < tests/example.json
+./app < examples/valid.json
+./app < examples/invalid.json
+printf '1 2 1 4\n' | ./app    # legacy contract: accept
 ```
 
-Input and expected response examples are in `tests/cases.json`. The CLI is read-only and does not execute external applications. The maximum input size is 1 MiB. Verify the full JSON output and malformed input handling with `python3 tests/integration.py` after building.
+## Tests
 
-## Contract
+- `workflow_tests.blood` — 15 domain tests (JSON happy paths, pinned beyond capacity, exactly at limit, limit 0, 4096 accepted, 4097 rejected, duplicate ids, URL rules, invalid selected, determinism, derived counts and percentages).
+- `engine_tests.blood` — 3 tests for `tab_admission`.
+- `tests/cases.json` — 12 end-to-end fixtures with the full response shape; `tests/integration.py` runs `./app` on each and asserts exact JSON equality and exit code 2 for malformed input.
+- `evals/eval_tests.blood` — 4 scorer tests.
 
-`tab_admission(open: u64, pending: u64, requested: u64, limit: u64) -> bool`
+## Evals
+
+`evals/` holds 18 held-out cases scored by a native Blood binary against `process_json`:
+
+```sh
+python3 evals/run.py
+# eval: 18/18 cases passed, pass_rate_bps=10000, failed_ids=[]
+```
+
+The harness exits 0 only when `pass_rate_bps >= 9000`. See `evals/README.md` for methodology.
 
 ## Benchmarks
 
-Run `blood bench` on the same pinned toolchain and hardware for repeated results. No measured results have been claimed before CI verification.
+```sh
+blood bench
+```
 
-## Remaining work
+- `bench_workflow` — end-to-end `process_json` on the contract sample.
+- `bench_pinned_capacity` — pinned-only workspace reservation path.
+- `bench_kernel` — `tab_admission` kernel.
+- `desktop:bench_desktop_action` — desktop `analyze` path.
 
-CEF adapter, navigation, tab/session persistence, split view, annotations, search and MCP; Chromium security updates and sandbox tests.
+## Desktop app
 
-The compiler is pre-alpha. Use reviewed mature external components for security-sensitive networking, credentials and native sandboxing.
+`desktop/` is a native UI shell that mirrors the domain (`desktop/workflow.blood`, exact source mirror) and renders a header, description, editable JSON input, **Analyze / Load sample / Clear** buttons, and a summary panel with active/suspended id lists, pinned count, capacity percentage, selected tab and a status line.
+
+```sh
+cd desktop
+blood pkg lock
+blood check
+blood test
+blood bench
+```
+
+## Architecture
+
+1. `workflow.blood` — pure domain (`plan`, `process_json`, `valid_url`, `capacity_pct`) and benchmarks.
+2. `engine.blood` — `tab_admission` kernel built on `bloodworks.fits`.
+3. `main.blood` — JSON/legacy CLI front end, exit codes 0/1/2.
+4. `desktop/` — UI app mirroring the domain and consuming BloodWorks and `ui`.
+5. `evals/` — held-out evaluation binary and Python runner.
+
+See `docs/ARCHITECTURE.md` for details.
+
+## Honest limitations
+
+- Not a browser engine: no rendering, navigation, networking, persistence or sandboxing.
+- Single-pass, in-memory planning; no streaming, concurrency or state retained between invocations.
+- URL validation is prefix-only (`http://` / `https://`); it does not parse or resolve URLs.
+- `active_ids` / `suspended_ids` duplicate `active` / `suspended` for consumers that prefer explicitly named ordering lists.
+- Desktop app is a thin shell around the same pure domain; no file pickers, theming options or history.
+- Evals cover the deterministic planner surface only; no fuzzing or property testing yet.
